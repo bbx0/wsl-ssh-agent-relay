@@ -23,8 +23,8 @@ never leave Windows.
 
 ## Security
 
-- Private keys stay in the Windows agent. The relay only passes requests and replies through. It never logs messages.
-- The systemd socket is created with mode `0600` inside `$XDG_RUNTIME_DIR`, so only your user can use it. Keep it that way.
+- Private keys stay in the Windows agent. The relay only passes requests through and never logs messages.
+- The systemd socket is created with mode `0600` inside `$XDG_RUNTIME_DIR`, so only your user can use it.
 - `--pipe` only connects to named pipes on the local machine (`\\.\pipe\`) which are opened with `SECURITY_IDENTIFICATION`.
 
 ## Background
@@ -51,7 +51,7 @@ curl -sSLO ...
 tar xvfz ..
 cd ..
 
-# install the binary and the systemd units 
+# install the binary and the systemd units
 make install
 
 # enable the socket
