@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 Philipp Micheel <bbx0+wsl-ssh-agent-relay@bitdevs.de>
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "wsl-ssh-agent-relay"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+description = "Use the keys of a Windows ssh-agent (e.g Pageant or OpenSSH) from inside WSL"
+repository = "https://github.com/bbx0/wsl-ssh-agent-relay"
+license = "MIT"
+keywords = ["ssh", "ssh-agent", "wsl"]
+categories = ["command-line-utilities"]
+
+[target."cfg(windows)".dependencies]
+windows-sys = {
+  version = "0.61",
+  features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_UI_WindowsAndMessaging"
+  ]
+}
+
+[lints.clippy]
+nursery = "warn"
+pedantic = "warn"
+undocumented_unsafe_blocks = "warn"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[profile.release]
+opt-level = "z"
+strip = true
+lto = true
+panic = "abort"
+codegen-units = 1
