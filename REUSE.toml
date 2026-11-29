@@ -1,0 +1,7 @@
+version = 1
+
+# Generated assets are licensed implicitly
+[[annotations]]
+path = ["Cargo.lock"]
+SPDX-FileCopyrightText = "2026 Philipp Micheel <bbx0+wsl-ssh-agent-relay@bitdevs.de>"
+SPDX-License-Identifier = "MIT"
