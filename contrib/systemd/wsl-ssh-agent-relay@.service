@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 Philipp Micheel <bbx0+wsl-ssh-agent-relay@bitdevs.de>
+# SPDX-License-Identifier: MIT
+
+[Unit]
+Description=wsl-ssh-agent-relay connection %i
+Documentation=https://github.com/bbx0/wsl-ssh-agent-relay
+CollectMode=inactive-or-failed
+BindsTo=wsl-ssh-agent-relay.socket
+
+[Service]
+# Customise with `systemctl --user edit wsl-ssh-agent-relay@.service`, e.g. for the Windows OpenSSH agent:
+# [Service]
+# Environment=RELAY_ARGS="--pipe openssh-ssh-agent"
+Environment=RELAY_ARGS=--pageant
+
+# The exe is symlinked by `make install` with PREFIX ~/.local
+ExecSearchPath=%h/.local/bin:/usr/local/bin:/usr/bin
+ExecStart=wsl-ssh-agent-relay.exe $RELAY_ARGS
+
+WorkingDirectory=/mnt/c
+
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+
+# (only errors: not the systemd "Started" and "Deactivated" lines for each request)
+LogLevelMax=notice
+RuntimeMaxSec=5min

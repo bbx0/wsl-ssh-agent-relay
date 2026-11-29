@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 Philipp Micheel <bbx0+wsl-ssh-agent-relay@bitdevs.de>
+# SPDX-License-Identifier: MIT
+
+[Unit]
+Description=SSH agent socket relayed to a Windows agent (wsl-ssh-agent-relay)
+Documentation=https://github.com/bbx0/wsl-ssh-agent-relay
+
+[Socket]
+ListenStream=%t/wsl-ssh-agent-relay.sock
+SocketMode=0600
+# One wsl-ssh-agent-relay.exe per client connection, with the connection as stdin/stdout.
+Accept=yes
+
+[Install]
+WantedBy=sockets.target
