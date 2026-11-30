@@ -43,10 +43,12 @@ VSWHERE ?= /mnt/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.
 msvc_lib = $(call wsl_paths,$(call win_cmd,call "$(msvc_vcvarsall)" $(if $(findstring aarch64,$(TARGET)),arm64,x64) '>nul' '&&' if defined LIB echo '!LIB!'))
 msvc_vcvarsall = $(shell "$(VSWHERE)" -utf8 -latest -products '*' -find 'VC\Auxiliary\Build\vcvarsall.bat' | tr --delete '\r')
 
+# $(call shell_quote,TEXT): TEXT as one single-quoted shell word (Windows paths may contain ').
+shell_quote = '$(subst ','\'',$(1))'
 # $(call win_cmd,WORDS): output of a cmd.exe command line, run from WSL. Each word is a separate argument.
-win_cmd = $(shell cd /mnt/c 2>/dev/null; cmd.exe /d /v:on /c $(1) | tr --delete '\r')
+win_cmd = $(shell cd /mnt/c/Windows/System32 2>/dev/null; cmd.exe /d /v:on /c $(1) | tr --delete '\r')
 # $(call wsl_paths,PATHS): ';'-separated Windows paths as WSL paths.
-wsl_paths = $(shell IFS=';'; paths='$(1)'; for path in $$paths; do wslpath -u "$$path"; done | paste --serial --delimiters=';')
+wsl_paths = $(shell IFS=';'; paths=$(call shell_quote,$(1)); for path in $$paths; do wslpath -u "$$path"; done | paste --serial --delimiters=';')
 
 # All builds: build paths stripped from the binary. Cargo joins the rustflags arrays of all --config.
 target/%/release/wsl-ssh-agent-relay.exe:		build_args	 = --config 'target.$*.rustflags = ["--remap-path-prefix", "$(HOME)=/build"]'
@@ -55,7 +57,7 @@ target/%/release/wsl-ssh-agent-relay.exe:		build_env	 =
 # MSVC: $(MSVC_LINKER) as linker, C runtime linked statically (no vcruntime140.dll), libraries from LIB.
 target/%-msvc/release/wsl-ssh-agent-relay.exe:	build_args	+= --config 'target.$*.linker = "$(MSVC_LINKER)"'
 target/%-msvc/release/wsl-ssh-agent-relay.exe:	build_args	+= --config 'target.$*.rustflags = ["-C", "target-feature=+crt-static"]'
-target/%-msvc/release/wsl-ssh-agent-relay.exe:	build_env	+= LIB='$(LIB)'
+target/%-msvc/release/wsl-ssh-agent-relay.exe:	build_env	+= LIB=$(call shell_quote,$(LIB))
 
 # Always run cargo, it knows when the exe is up to date.
 # RUSTFLAGS would replace the --config rustflags above (even when empty), so cargo doesn't get it.
