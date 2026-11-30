@@ -17,7 +17,7 @@ Environment=RELAY_ARGS=--pageant
 ExecSearchPath=%h/.local/bin:/usr/local/bin:/usr/bin
 ExecStart=wsl-ssh-agent-relay.exe $RELAY_ARGS
 
-WorkingDirectory=/mnt/c
+WorkingDirectory=/mnt/c/Windows/System32
 
 StandardInput=socket
 StandardOutput=socket
