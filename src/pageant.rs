@@ -7,9 +7,8 @@ use std::ffi::{CStr, CString};
 use std::io;
 use std::os::windows::io::{AsRawHandle, HandleOrNull, OwnedHandle};
 use std::ptr::{self, NonNull};
-use std::slice;
 
-use windows_sys::Win32::Foundation::{INVALID_HANDLE_VALUE, LPARAM};
+use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, INVALID_HANDLE_VALUE, LPARAM};
 use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows_sys::Win32::System::Memory::{
     CreateFileMappingA, FILE_MAP_WRITE, MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile, PAGE_READWRITE,
@@ -63,7 +62,7 @@ pub fn query(request: &[u8]) -> io::Result<Vec<u8>> {
     }
 
     // Pageant wrote the reply in place, framed like any other agent message.
-    let Some(reply) = protocol::read_message(&mut shm.as_slice())? else {
+    let Some(reply) = protocol::read_message(&mut shm.read().as_slice())? else {
         return Err(io::Error::new(
             io::ErrorKind::UnexpectedEof,
             "empty reply from Pageant",
@@ -97,6 +96,15 @@ impl SharedMemory {
         };
         let mapping = OwnedHandle::try_from(mapping).map_err(|_| io::Error::last_os_error())?;
 
+        // On success (!) the last error tells whether we opened an existing mapping.
+        // If yes, another process might read the request from it or forge the reply.
+        if io::Error::last_os_error().raw_os_error() == Some(ERROR_ALREADY_EXISTS.cast_signed()) {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "shared memory name already in use",
+            ));
+        }
+
         // SAFETY: `mapping` is a valid mapping of `MAP_SIZE` bytes.
         let view =
             unsafe { MapViewOfFile(mapping.as_raw_handle(), FILE_MAP_WRITE, 0, 0, MAP_SIZE) };
@@ -109,16 +117,20 @@ impl SharedMemory {
         })
     }
 
+    // Only raw copies, no Rust references into the view: Pageant writes it only during `SendMessageW`,
+    // and everything we check is checked on our own copy, so a late writer can only garble the reply.
     fn write(&mut self, data: &[u8]) {
-        // SAFETY: the view is `MAP_SIZE` writable bytes; `&mut self` makes this the only borrow.
-        let buf = unsafe { slice::from_raw_parts_mut(self.view.as_ptr(), MAP_SIZE) };
-        buf[..data.len()].copy_from_slice(data);
+        assert!(data.len() <= MAP_SIZE, "request larger than the map");
+        // SAFETY: `data` fits into the `MAP_SIZE` writable bytes of the view, and is our own memory.
+        unsafe { ptr::copy_nonoverlapping(data.as_ptr(), self.view.as_ptr(), data.len()) };
     }
 
-    const fn as_slice(&self) -> &[u8] {
-        // SAFETY: the view is `MAP_SIZE` readable bytes. Pageant only writes to it while
-        // `SendMessageW` runs; we read it only after that returned successfully.
-        unsafe { slice::from_raw_parts(self.view.as_ptr(), MAP_SIZE) }
+    /// Copy of the whole view.
+    fn read(&self) -> Vec<u8> {
+        let mut buf = vec![0; MAP_SIZE];
+        // SAFETY: the view is `MAP_SIZE` readable bytes and `buf` is our own memory of that size.
+        unsafe { ptr::copy_nonoverlapping(self.view.as_ptr(), buf.as_mut_ptr(), MAP_SIZE) };
+        buf
     }
 }
 
