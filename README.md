@@ -27,7 +27,7 @@ never leave Windows.
 
 - Private keys stay in the Windows agent. The relay only passes requests through and never logs messages.
 - The systemd socket is created with mode `0600` inside `$XDG_RUNTIME_DIR`, so only your user can use it.
-- `--pipe` only connects to named pipes on the local machine (`\\.\pipe\`) which are opened with `SECURITY_IDENTIFICATION`.
+- `--pipe` only connects to named pipes on the local Windows machine (`\\.\pipe\`).
 
 ## Background
 
@@ -38,7 +38,7 @@ Windows has two common ways to expose an ssh-agent:
 | `--pageant` | Pageant window + shared memory (`WM_COPYDATA`) | PuTTY Pageant, KeePassXC/KeeAgent in Pageant mode |
 | `--pipe [NAME]` | named pipe, by default `\\.\pipe\openssh-ssh-agent` | Windows OpenSSH `ssh-agent` service, 1Password, Bitwarden |
 
-Neither is reachable from Linux directly. The relay forwards the client's socket communication over stdin/stdout to the Windows agent.
+The relay forwards the client's socket communication over stdin/stdout to the Windows agent.
 
 This is not ssh agent forwarding (`ssh -A`), which passes an agent on to a remote host. It connects WSL to the
 local Windows agent, and you can still use `ssh -A` on top of it.
@@ -74,15 +74,14 @@ and check that your keys are visible:
 ssh-add -L
 ```
 
-The installed files locations are by default as follows. `%LOCALAPPDATA%` is expanded at install time via `wslpath`.
+By default, the installed files go to:
 
-- the exe goes to `%LOCALAPPDATA%\Programs\wsl-ssh-agent-relay\wsl-ssh-agent-relay.exe` on Windows
-- the units go to `~/.local/share/systemd/user` on Linux
-- a symlink in `~/.local/bin/wsl-ssh-agent-relay.exe` to `%LOCALAPPDATA%/Programs/wsl-ssh-agent-relay/wsl-ssh-agent-relay.exe`
+- the exe: `%LOCALAPPDATA%\Programs\wsl-ssh-agent-relay\wsl-ssh-agent-relay.exe` on Windows, symlinked into `~/.local/bin` on Linux
+- the units: `~/.local/share/systemd/user` on Linux
 
 ### Static MSVC builds (x64 and ARM64, optional)
 
-To build with MSVC install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++" on Windows.
+To build with MSVC install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++" on Windows. To use other libraries, set `LIB` to their `;`-separated folders (using WSL paths).
 
 Run make from Linux inside WSL:
 
@@ -92,9 +91,6 @@ rustup target add x86_64-pc-windows-msvc
 make build TARGET=x86_64-pc-windows-msvc
 make install TARGET=x86_64-pc-windows-msvc
 ```
-
-make finds the newest Visual Studio installation with `vswhere.exe` and takes the library folders from its
-`vcvarsall.bat`. To use other libraries, set `LIB` to their `;`-separated folders (using WSL paths).
 
 ### Dependencies
 
@@ -108,6 +104,11 @@ make finds the newest Visual Studio installation with `vswhere.exe` and takes th
 ### Pageant
 
 By default, the relay talks to Pageant.
+
+```ini
+[Service]
+Environment=RELAY_ARGS="--pageant"
+```
 
 ### OpenSSH (via named pipe)
 
@@ -131,10 +132,13 @@ usage: wsl-ssh-agent-relay.exe --pageant | --pipe [NAME]
   -h, --help     show this help
 ```
 
-The exe is meant to be started by systemd. The stdin/stdout carry the ssh-agent protocol and errors go to
-stderr.
-
 Exit codes: `0` when the client disconnects, `1` on errors, `2` on missing or invalid arguments.
+
+You can use it without systemd, e.g. with `socat`:
+
+```bash
+socat UNIX-LISTEN:"$SSH_AUTH_SOCK",fork,umask=077,unlink-early EXEC:"wsl-ssh-agent-relay.exe --pageant"
+```
 
 ## Thanks
 
@@ -142,8 +146,7 @@ Exit codes: `0` when the client disconnects, `1` on errors, `2` on missing or in
 
 ## Contributing
 
-Questions, bug reports and pull requests are welcome in the
-[issue tracker](https://github.com/bbx0/wsl-ssh-agent-relay/issues); please open an issue first for larger changes.
+Please feel free to open an [issue](https://github.com/bbx0/wsl-ssh-agent-relay/issues) at GitHub.
 
 ## License
 
