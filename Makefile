@@ -17,6 +17,9 @@
 #		make build TARGET=x86_64-pc-windows-msvc
 #		make install TARGET=x86_64-pc-windows-msvc
 #
+#	Make the release tarball in target/:
+#		make dist
+#
 
 .DEFAULT_GOAL	:= build
 MAKEFLAGS		+= --no-builtin-rules --warn-undefined-variables
@@ -32,7 +35,11 @@ systemduserunitdir ?= $(PREFIX)/share/systemd/user
 WINDOWS_BINDIR ?= $(eval WINDOWS_BINDIR := $(windows_localappdata)/Programs/wsl-ssh-agent-relay)$(WINDOWS_BINDIR)
 windows_localappdata = $(or $(call wsl_paths,$(call win_cmd,echo %LOCALAPPDATA%)),$(error Could not determine %LOCALAPPDATA% (not inside WSL?), set WINDOWS_BINDIR))
 
-CARGO ?= cargo
+CARGO		?= cargo
+GREP		?= grep
+SHA256SUM	?= sha256sum
+TAR			?= tar
+
 # Visual Studio Build Tools required for: x86_64-pc-windows-msvc or aarch64-pc-windows-msvc
 TARGET ?= x86_64-pc-windows-gnu
 MSVC_LINKER ?= rust-lld
@@ -77,8 +84,17 @@ install:
 	@install --verbose --directory "$(DESTDIR)$(bindir)"
 	@ln --verbose --symbolic --force "$(WINDOWS_BINDIR)/wsl-ssh-agent-relay.exe" "$(DESTDIR)$(bindir)/wsl-ssh-agent-relay.exe"
 
+#### Release tarball ####
+version = $(shell $(CARGO) pkgid | $(GREP) --only-matching --extended-regexp '[-+.[:alnum:]]+$$')
+# https://www.gnu.org/software/tar/manual/html_node/Reproducibility.html
+tar_create := GZIP=--best $(TAR) --create --auto-compress --sort=name --format=posix --pax-option='exthdr.name=%d/PaxHeaders/%f' --pax-option='delete=atime,delete=ctime' --mtime='1970-01-01 01:00:00' --numeric-owner --owner=0 --group=0 --mode='go+u,go-w'
+
+dist: Makefile README.md LICENSE LICENSE-THIRD-PARTY contrib/systemd/wsl-ssh-agent-relay.socket contrib/systemd/wsl-ssh-agent-relay@.service target/x86_64-pc-windows-gnu/release/wsl-ssh-agent-relay.exe
+	$(tar_create) --file=target/wsl-ssh-agent-relay-$(version)-x86_64.tar.gz --transform 's|^|wsl-ssh-agent-relay-$(version)/|' $^
+	env --chdir=target $(SHA256SUM) --binary wsl-ssh-agent-relay-$(version)-x86_64.tar.gz > target/SHA256SUMS
+
 clean:
 	$(CARGO) clean
 
 FORCE:
-.PHONY: build test install clean FORCE
+.PHONY: build test install dist clean FORCE
