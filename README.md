@@ -4,8 +4,8 @@
 # wsl-ssh-agent-relay
 
 [![GitHub](https://img.shields.io/badge/GitHub-black?logo=github&logoColor=white)](https://github.com/bbx0/wsl-ssh-agent-relay)
-[![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg?style=flat-square)](https://github.com/RichardLitt/standard-readme)
-[![REUSE Compliance](https://img.shields.io/reuse/compliance/github.com%2Fbbx0%2Fwsl-ssh-agent-relay?label=REUSE&color=brightgreen)](https://api.reuse.software/info/github.com/bbx0/wsl-ssh-agent-relay)
+[![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg)](https://github.com/RichardLitt/standard-readme)
+[![REUSE status](https://img.shields.io/reuse/compliance/github.com%2Fbbx0%2Fwsl-ssh-agent-relay?label=REUSE&color=brightgreen)](https://api.reuse.software/info/github.com/bbx0/wsl-ssh-agent-relay)
 
 Use the keys of a Windows ssh-agent (Pageant or an OpenSSH named pipe) from inside WSL.
 
