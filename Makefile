@@ -9,19 +9,20 @@
 #	Install (a prebuilt binary):
 #		make install
 #
-#	Build and Install:
+#	Build and Install (with Visual Studio Build Tools installed on the Windows Host):
 #		make build
 #		make install
 #
-#	Build and Install (with Visual Studio Build Tools installed on the Windows Host)
-#		make build TARGET=x86_64-pc-windows-msvc
-#		make install TARGET=x86_64-pc-windows-msvc
+#	Build and Install (with mingw-w64 instead of the Visual Studio Build Tools):
+#		make build TARGET=x86_64-pc-windows-gnu
+#		make install TARGET=x86_64-pc-windows-gnu
 #
-#	Make the release tarball in target/:
+#	Make the release tarballs in target/:
 #		make dist
 #
 
 .DEFAULT_GOAL	:= build
+.DELETE_ON_ERROR:
 MAKEFLAGS		+= --no-builtin-rules --warn-undefined-variables
 SHELL			= /bin/sh
 
@@ -37,34 +38,39 @@ windows_localappdata = $(or $(call wsl_paths,$(call win_cmd,echo %LOCALAPPDATA%)
 
 CARGO		?= cargo
 GREP		?= grep
+GZIP_BIN	?= gzip
 SHA256SUM	?= sha256sum
 TAR			?= tar
 
 # Visual Studio Build Tools required for: x86_64-pc-windows-msvc or aarch64-pc-windows-msvc
-TARGET ?= x86_64-pc-windows-gnu
+# use a *-pc-windows-gnu* target otherwise (e.g. TARGET=x86_64-pc-windows-gnu)
+host_arch = $(eval host_arch := $(shell uname --machine))$(host_arch)
+TARGET ?= $(if $(filter aarch64 arm64,$(host_arch)),aarch64,x86_64)-pc-windows-msvc
 MSVC_LINKER ?= rust-lld
 
-# Visual Studio Build Tools: setup LIB to point to the Windows Host from within WSL
-LIB ?= $(or $(msvc_lib),$(error Could not get the MSVC libraries from vcvarsall.bat: install the Visual Studio Build Tools with "Desktop development with C++" (in Windows), or set LIB))
+# Visual Studio C++ Build Tools: setup LIB to point to the Windows Host from within WSL
+# (a LIB set by hand is used for every target, so leave it unset for make dist)
+LIB ?=
+msvc_lib_env = $(or $(LIB),$(msvc_lib),$(error Could not get the MSVC libraries from vcvarsall.bat: install the Visual Studio Build Tools with "Desktop development with C++" (in Windows), or set LIB))
 VSWHERE ?= /mnt/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe
-msvc_lib = $(call wsl_paths,$(call win_cmd,call "$(msvc_vcvarsall)" $(if $(findstring aarch64,$(TARGET)),arm64,x64) '>nul' '&&' if defined LIB echo '!LIB!'))
-msvc_vcvarsall = $(shell "$(VSWHERE)" -utf8 -latest -products '*' -find 'VC\Auxiliary\Build\vcvarsall.bat' | tr --delete '\r')
+msvc_lib = $(call wsl_paths,$(call win_cmd,call "$(msvc_vcvarsall)" $(if $(findstring aarch64,$*),arm64,x64) '>nul' '&&' if defined LIB echo '!LIB!'))
+msvc_vcvarsall = $(eval msvc_vcvarsall := $(shell "$(VSWHERE)" -utf8 -latest -products '*' -requires 'Microsoft.VisualStudio.Component.VC.Tools.*' -find 'VC\Auxiliary\Build\vcvarsall.bat' | tr --delete '\r'))$(msvc_vcvarsall)
 
 # $(call shell_quote,TEXT): TEXT as one single-quoted shell word (Windows paths may contain ').
 shell_quote = '$(subst ','\'',$(1))'
 # $(call win_cmd,WORDS): output of a cmd.exe command line, run from WSL. Each word is a separate argument.
 win_cmd = $(shell cd /mnt/c/Windows/System32 2>/dev/null; cmd.exe /d /v:on /c $(1) | tr --delete '\r')
 # $(call wsl_paths,PATHS): ';'-separated Windows paths as WSL paths.
-wsl_paths = $(shell IFS=';'; paths=$(call shell_quote,$(1)); for path in $$paths; do wslpath -u "$$path"; done | paste --serial --delimiters=';')
+wsl_paths = $(shell set -f; IFS=';'; paths=$(call shell_quote,$(1)); for path in $$paths; do [ -n "$$path" ] && wslpath -u "$$path"; done | paste --serial --delimiters=';')
 
 # All builds: build paths stripped from the binary. Cargo joins the rustflags arrays of all --config.
 target/%/release/wsl-ssh-agent-relay.exe:		build_args	 = --config 'target.$*.rustflags = ["--remap-path-prefix", "$(HOME)=/build"]'
 target/%/release/wsl-ssh-agent-relay.exe:		build_args	+= --config 'target.$*.rustflags = ["--remap-path-prefix", "$(CURDIR)=/build"]'
 target/%/release/wsl-ssh-agent-relay.exe:		build_env	 =
-# MSVC: $(MSVC_LINKER) as linker, C runtime linked statically (no vcruntime140.dll), libraries from LIB.
+# MSVC: Hybrid CRT https://github.com/rust-lang/rust/issues/153568
 target/%-msvc/release/wsl-ssh-agent-relay.exe:	build_args	+= --config 'target.$*.linker = "$(MSVC_LINKER)"'
-target/%-msvc/release/wsl-ssh-agent-relay.exe:	build_args	+= --config 'target.$*.rustflags = ["-C", "target-feature=+crt-static"]'
-target/%-msvc/release/wsl-ssh-agent-relay.exe:	build_env	+= LIB=$(call shell_quote,$(LIB))
+target/%-msvc/release/wsl-ssh-agent-relay.exe:	build_args	+= --config 'target.$*.rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/NODEFAULTLIB:libucrt.lib", "-C", "link-arg=ucrt.lib"]'
+target/%-msvc/release/wsl-ssh-agent-relay.exe:	build_env	+= LIB=$(call shell_quote,$(msvc_lib_env))
 
 # Always run cargo, it knows when the exe is up to date.
 # RUSTFLAGS would replace the --config rustflags above (even when empty), so cargo doesn't get it.
@@ -84,17 +90,20 @@ install:
 	@install --verbose --directory "$(DESTDIR)$(bindir)"
 	@ln --verbose --symbolic --force "$(WINDOWS_BINDIR)/wsl-ssh-agent-relay.exe" "$(DESTDIR)$(bindir)/wsl-ssh-agent-relay.exe"
 
-#### Release tarball ####
-version = $(shell $(CARGO) pkgid | $(GREP) --only-matching --extended-regexp '[-+.[:alnum:]]+$$')
+# Release tarballs
+DIST_ARCHS ?= x86_64 aarch64
+version = $(eval version := $(or $(shell $(CARGO) pkgid | $(GREP) --only-matching --extended-regexp '[-+.[:alnum:]]+$$'),$(error Could not determine the version with $(CARGO) pkgid)))$(version)
 # https://www.gnu.org/software/tar/manual/html_node/Reproducibility.html
-tar_create := GZIP=--best $(TAR) --create --auto-compress --sort=name --format=posix --pax-option='exthdr.name=%d/PaxHeaders/%f' --pax-option='delete=atime,delete=ctime' --mtime='1970-01-01 01:00:00' --numeric-owner --owner=0 --group=0 --mode='go+u,go-w'
+tar_create := $(TAR) --create --use-compress-program='$(GZIP_BIN) --best --no-name' --sort=name --format=posix --pax-option='exthdr.name=%d/PaxHeaders/%f' --pax-option='delete=atime,delete=ctime' --mtime=@0 --numeric-owner --owner=0 --group=0 --mode='go+u,go-w'
 
-dist: Makefile README.md LICENSE LICENSE-THIRD-PARTY contrib/systemd/wsl-ssh-agent-relay.socket contrib/systemd/wsl-ssh-agent-relay@.service target/x86_64-pc-windows-gnu/release/wsl-ssh-agent-relay.exe
-	$(tar_create) --file=target/wsl-ssh-agent-relay-$(version)-x86_64.tar.gz --transform 's|^|wsl-ssh-agent-relay-$(version)/|' $^
-	env --chdir=target $(SHA256SUM) --binary wsl-ssh-agent-relay-$(version)-x86_64.tar.gz > target/SHA256SUMS
+$(addprefix dist-,$(DIST_ARCHS)): dist-%: target/%-pc-windows-msvc/release/wsl-ssh-agent-relay.exe Makefile README.md CHANGELOG.md LICENSE LICENSE-THIRD-PARTY contrib/systemd/wsl-ssh-agent-relay.socket contrib/systemd/wsl-ssh-agent-relay@.service
+	$(tar_create) --file=target/wsl-ssh-agent-relay-$(version)-$*.tar.gz --transform 's|^|wsl-ssh-agent-relay-$(version)/|' $^
+
+dist: $(addprefix dist-,$(DIST_ARCHS))
+	env --chdir=target $(SHA256SUM) --binary $(patsubst %,wsl-ssh-agent-relay-$(version)-%.tar.gz,$(DIST_ARCHS)) > target/SHA256SUMS
 
 clean:
 	$(CARGO) clean
 
 FORCE:
-.PHONY: build test install dist clean FORCE
+.PHONY: build test install dist $(addprefix dist-,$(DIST_ARCHS)) clean FORCE
