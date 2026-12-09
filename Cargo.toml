@@ -11,10 +11,19 @@ repository = "https://github.com/bbx0/wsl-ssh-agent-relay"
 license = "MIT"
 keywords = ["ssh", "ssh-agent", "wsl"]
 categories = ["command-line-utilities"]
+include = [
+  "/src",
+  "/contrib",
+  "/Makefile",
+  "/LICENSE",
+  "/LICENSE-THIRD-PARTY",
+  "/README.md",
+  "/CHANGELOG.md"
+]
 
 [target."cfg(windows)".dependencies]
 windows-sys = {
-  version = "0.61",
+  version = "0.101",
   features = [
     "Win32_Foundation",
     "Win32_Security",
