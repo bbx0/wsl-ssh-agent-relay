@@ -9,9 +9,7 @@
 
 Use the keys of a Windows ssh-agent (Pageant or an OpenSSH named pipe) from inside WSL.
 
-`wsl-ssh-agent-relay.exe` is a small Windows program that speaks the ssh-agent protocol on stdin/stdout and
-forwards each request to an agent running on Windows. On the WSL side, systemd socket activation exposes it as a regular `SSH_AUTH_SOCK`, so `ssh`, `ssh-add`, `git` and friends inside WSL can use keys that
-never leave Windows.
+`wsl-ssh-agent-relay.exe` is a small Windows program that speaks the ssh-agent protocol on stdin/stdout and forwards each request to an agent running on Windows. On the WSL side, systemd socket activation exposes it as a regular `SSH_AUTH_SOCK`, so `ssh`, `ssh-add`, `git` and friends inside WSL can use keys that never leave Windows.
 
 ## Table of Contents
 
@@ -68,7 +66,7 @@ export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/wsl-ssh-agent-relay.sock"        # bash/z
 set -x SSH_AUTH_SOCK "$XDG_RUNTIME_DIR/wsl-ssh-agent-relay.sock"        # fish
 ```
 
-and check that your keys are visible:
+Then check that your keys are visible:
 
 ```bash
 ssh-add -L
@@ -79,31 +77,31 @@ By default, the installed files go to:
 - the exe: `%LOCALAPPDATA%\Programs\wsl-ssh-agent-relay\wsl-ssh-agent-relay.exe` on Windows, symlinked into `~/.local/bin` on Linux
 - the units: `~/.local/share/systemd/user` on Linux
 
-### Static MSVC builds (x64 and ARM64, optional)
+### Build from source (x64 and ARM64)
 
-To build with MSVC install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++" on Windows. To use other libraries, set `LIB` to their `;`-separated folders (using WSL paths).
+The build uses MSVC. Install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++" (and "MSVC Build Tools for ARM64/ARM64EC" on ARM64) on Windows. To skip the automatic detection, set LIB to `;`-separated folders (using WSL paths).
 
 Run make from Linux inside WSL:
 
 ```bash
-# or use aarch64-pc-windows-msvc for ARM64
+# aarch64-pc-windows-msvc on ARM64
 rustup target add x86_64-pc-windows-msvc
-make build TARGET=x86_64-pc-windows-msvc
-make install TARGET=x86_64-pc-windows-msvc
+make build
+make install
 ```
+
+To build with mingw-w64 instead, add `TARGET=x86_64-pc-windows-gnu` to both make commands.
 
 ### Dependencies
 
 - In WSL: systemd 250 or newer, enabled (`/etc/wsl.conf`: `[boot]` `systemd=true`).
-- To build: Rust 1.96 or newer via [rustup](https://rustup.rs) with the Windows target
-  (`rustup target add x86_64-pc-windows-gnu`), the mingw-w64 linker (`mingw-w64-gcc` on Arch,
-  `gcc-mingw-w64-x86-64` on Debian/Ubuntu) and `make`.
+- To build: Rust 1.96 or newer via [rustup](https://rustup.rs) with the Windows target and GNU `make`.
 
 ## Usage
 
 ### Pageant
 
-By default, the relay talks to Pageant.
+By default, the relay talks to Pageant (`--pageant`), so no extra configuration is needed.
 
 ```ini
 [Service]
@@ -146,8 +144,12 @@ socat UNIX-LISTEN:"$SSH_AUTH_SOCK",fork,umask=077,unlink-early EXEC:"wsl-ssh-age
 
 ## Contributing
 
-Please feel free to open an [issue](https://github.com/bbx0/wsl-ssh-agent-relay/issues) at GitHub.
+Please feel free to open an [issue](https://github.com/bbx0/wsl-ssh-agent-relay/issues) on GitHub.
 
 ## License
 
 [MIT](LICENSE) © 2026 Philipp Micheel
+
+The release binaries include third-party code; see [LICENSE-THIRD-PARTY](LICENSE-THIRD-PARTY).
+
+_This project is not affiliated with or endorsed by Microsoft Corporation._
