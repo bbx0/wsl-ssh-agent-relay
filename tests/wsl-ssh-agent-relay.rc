@@ -1,0 +1,59 @@
+// SPDX-FileCopyrightText: 2026 Philipp Micheel <bbx0+wsl-ssh-agent-relay@bitdevs.de>
+// SPDX-License-Identifier: MIT
+
+// Not used by the build !
+// tests/check-resources.sh compiles wsl-ssh-agent-relay.rc with llvm-rc and compares the result with the .res file of build.rs byte by byte,
+// so the resources and their order must be the same as in build.rs.
+//
+// check-resources.sh defines from the Cargo package version:
+//   VERSION_NUM  major,minor,patch,0  e.g. 0,1,0,0
+//   VERSION_STR  the full version     e.g. "0.1.0"
+//   FILE_FLAGS   VS_FF_DEBUG (0x1) for a debug build, | VS_FF_PRERELEASE (0x2) for a pre-release version
+//
+// Example with rc.exe, from the repository root in a Developer Command Prompt (cmd.exe):
+//   rc.exe /nologo /I . /d VERSION_NUM=0,1,0,0 /d "VERSION_STR=\"0.1.0\"" /d FILE_FLAGS=1 /fo target\rc.res tests\wsl-ssh-agent-relay.rc
+
+// Windows SDK constants (verrsrc.h), defined here so no SDK or mingw-w64 headers are needed
+#define VS_VERSION_INFO      1
+#define VS_FFI_FILEFLAGSMASK 0x0000003FL
+#define VOS_NT_WINDOWS32     0x00040004L
+#define VFT_APP              0x00000001L
+#define VFT2_UNKNOWN         0x00000000L
+
+// This file is UTF-8
+#pragma code_page(65001)
+// en-US (0x0409) for all resources below; without it, rc.exe takes the language of the system locale
+LANGUAGE 0x09, 0x01 // LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+// RT_VERSION
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     VERSION_NUM
+PRODUCTVERSION  VERSION_NUM
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       FILE_FLAGS
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0" // en-US (0x0409), UTF-16LE (1200, 0x04B0)
+    BEGIN
+      VALUE "CompanyName",      "Philipp Micheel"
+      VALUE "FileDescription",  "wsl-ssh-agent-relay"
+      VALUE "FileVersion",      VERSION_STR
+      VALUE "InternalName",     "wsl-ssh-agent-relay"
+      VALUE "LegalCopyright",   "Copyright (c) 2026 Philipp Micheel, MIT License"
+      VALUE "OriginalFilename", "wsl-ssh-agent-relay.exe"
+      VALUE "ProductName",      "wsl-ssh-agent-relay"
+      VALUE "ProductVersion",   VERSION_STR
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200 // en-US, UTF-16LE
+  END
+END
+
+// name: CREATEPROCESS_MANIFEST_RESOURCE_ID (1), type: RT_MANIFEST (24)
+1 24 "wsl-ssh-agent-relay.exe.manifest"

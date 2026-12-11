@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Relay the ssh-agent protocol from stdin/stdout to Pageant (`--pageant`) or a local named pipe (`--pipe [NAME]`).
 - systemd socket and service units to expose the relay as `SSH_AUTH_SOCK` inside WSL.
-- `Makefile` to build (GNU or MSVC), install from WSL, and create a release tarball with an MSVC-built exe.
+- `Makefile` to build with MSVC, install from WSL, and create the release tarballs.
 
 [Unreleased]: https://github.com/bbx0/wsl-ssh-agent-relay/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/bbx0/wsl-ssh-agent-relay/releases/tag/v0.1.0

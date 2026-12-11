@@ -90,8 +90,6 @@ make build
 make install
 ```
 
-To build with mingw-w64 instead, add `TARGET=x86_64-pc-windows-gnu` to both make commands.
-
 ### Dependencies
 
 - In WSL: systemd 250 or newer, enabled (`/etc/wsl.conf`: `[boot]` `systemd=true`).

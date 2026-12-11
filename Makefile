@@ -13,10 +13,6 @@
 #		make build
 #		make install
 #
-#	Build and Install (with mingw-w64 instead of the Visual Studio Build Tools):
-#		make build TARGET=x86_64-pc-windows-gnu
-#		make install TARGET=x86_64-pc-windows-gnu
-#
 #	Make the release tarballs in target/:
 #		make dist
 #
@@ -43,7 +39,6 @@ SHA256SUM	?= sha256sum
 TAR			?= tar
 
 # Visual Studio Build Tools required for: x86_64-pc-windows-msvc or aarch64-pc-windows-msvc
-# use a *-pc-windows-gnu* target otherwise (e.g. TARGET=x86_64-pc-windows-gnu)
 host_arch = $(eval host_arch := $(shell uname --machine))$(host_arch)
 TARGET ?= $(if $(filter aarch64 arm64,$(host_arch)),aarch64,x86_64)-pc-windows-msvc
 MSVC_LINKER ?= rust-lld
