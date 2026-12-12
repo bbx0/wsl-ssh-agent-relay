@@ -19,6 +19,15 @@
 #	Make the release tarballs in target/:
 #		make dist
 #
+# Build dependencies:
+# WSL:
+#  - [rustup](https://rustup.rs) with the Windows MSVC target `rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc`
+#  - To skip automatic LIB detection, set `LIB` to `;`-separated folders using WSL paths. This requires a single TARGET.
+#    - make build TARGET=x86_64-pc-windows-msvc LIB=/mnt/c/..;/mnt/c/..
+#    - make dist TARGET=x86_64-pc-windows-msvc DIST_ARCHS=x86_64 LIB=/mnt/c/..;/mnt/c/..
+# Windows:
+#  - [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++" and the "MSVC Build Tools for ARM64/ARM64EC".
+#
 
 .DEFAULT_GOAL	:= build
 .DELETE_ON_ERROR:
