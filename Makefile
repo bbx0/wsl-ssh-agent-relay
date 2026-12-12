@@ -13,6 +13,9 @@
 #		make build
 #		make install
 #
+#	Uninstall:
+#		make uninstall
+#
 #	Make the release tarballs in target/:
 #		make dist
 #
@@ -85,6 +88,13 @@ install:
 	@install --verbose --directory "$(DESTDIR)$(bindir)"
 	@ln --verbose --symbolic --force "$(WINDOWS_BINDIR)/wsl-ssh-agent-relay.exe" "$(DESTDIR)$(bindir)/wsl-ssh-agent-relay.exe"
 
+uninstall:
+	@rm --verbose --force "$(DESTDIR)$(systemduserunitdir)/wsl-ssh-agent-relay.socket"
+	@rm --verbose --force "$(DESTDIR)$(systemduserunitdir)/wsl-ssh-agent-relay@.service"
+	@rm --verbose --force "$(DESTDIR)$(bindir)/wsl-ssh-agent-relay.exe"
+	@rm --verbose --force "$(DESTDIR)$(WINDOWS_BINDIR)/wsl-ssh-agent-relay.exe"
+	@rmdir --verbose --ignore-fail-on-non-empty "$(DESTDIR)$(WINDOWS_BINDIR)"
+
 # Release tarballs
 DIST_ARCHS ?= x86_64 aarch64
 version = $(eval version := $(or $(shell $(CARGO) pkgid | $(GREP) --only-matching --extended-regexp '[-+.[:alnum:]]+$$'),$(error Could not determine the version with $(CARGO) pkgid)))$(version)
@@ -101,4 +111,4 @@ clean:
 	$(CARGO) clean
 
 FORCE:
-.PHONY: build test install dist $(addprefix dist-,$(DIST_ARCHS)) clean FORCE
+.PHONY: build test install uninstall dist $(addprefix dist-,$(DIST_ARCHS)) clean FORCE
