@@ -145,17 +145,6 @@ mod resource {
 /// ```
 mod version_info {
     use super::{LANG_EN_US, VERSION_STRINGS, VecExt};
-    use std::env;
-
-    // Windows SDK names (verrsrc.h)
-    const VS_FFI_SIGNATURE: u32 = 0xfeef_04bd;
-    const VS_FFI_STRUCVERSION: u32 = 0x0001_0000;
-    const VS_FFI_FILEFLAGSMASK: u32 = 0x0000_003f;
-    const VOS_NT_WINDOWS32: u32 = 0x0004_0004;
-    const VFT_APP: u32 = 1;
-    const VFT2_UNKNOWN: u32 = 0;
-    const VS_FF_DEBUG: u32 = 0x0000_0001;
-    const VS_FF_PRERELEASE: u32 = 0x0000_0002;
 
     /// The code page of the strings: UTF-16LE, 1200
     const CP_UTF16LE: u16 = 1200;
@@ -164,7 +153,7 @@ mod version_info {
     pub fn encode() -> Vec<u8> {
         let mut buf = Vec::new();
         // VS_VERSIONINFO with the VS_FIXEDFILEINFO
-        write_block_binary(&mut buf, "VS_VERSION_INFO", &fixed_file_info(), |buf| {
+        write_block_binary(&mut buf, "VS_VERSION_INFO", &FIXED_FILE_INFO, |buf| {
             write_block_no_value(buf, "StringFileInfo", |buf| {
                 // the StringTable key: the lang-codepage `LANG_EN_US`, `CP_UTF16LE` as hex, "040904B0"
                 let lang_codepage = format!("{LANG_EN_US:04X}{CP_UTF16LE:04X}");
@@ -184,38 +173,34 @@ mod version_info {
     }
 
     /// [`VS_FIXEDFILEINFO`](https://learn.microsoft.com/en-us/windows/win32/api/verrsrc/ns-verrsrc-vs_fixedfileinfo)
-    /// with the file and product version major.minor.patch.0 (a pre-release or build suffix is only in the strings)
-    /// and the flags `VS_FF_PRERELEASE` for a pre-release version and `VS_FF_DEBUG` with debug assertions.
+    /// with version taken from cargo
     #[rustfmt::skip] // aligned comments: rustfmt has no option for them
-    fn fixed_file_info() -> Vec<u8> {
-        let number = |n: &str| u32::from(n.parse::<u16>().expect("a version number up to 65535"));
-        let major_minor =
-            (number(env!("CARGO_PKG_VERSION_MAJOR")) << 16) | number(env!("CARGO_PKG_VERSION_MINOR"));
-        let patch_build = number(env!("CARGO_PKG_VERSION_PATCH")) << 16;
-        let mut flags = 0;
-        if !env!("CARGO_PKG_VERSION_PRE").is_empty() {
-            flags |= VS_FF_PRERELEASE;
-        }
-        if env::var_os("CARGO_CFG_DEBUG_ASSERTIONS").is_some() {
-            flags |= VS_FF_DEBUG;
-        }
-
-        let mut info = Vec::new();
-        info.put_u32(VS_FFI_SIGNATURE);     // dwSignature
-        info.put_u32(VS_FFI_STRUCVERSION);  // dwStrucVersion
-        info.put_u32(major_minor);          // dwFileVersionMS
-        info.put_u32(patch_build);          // dwFileVersionLS
-        info.put_u32(major_minor);          // dwProductVersionMS
-        info.put_u32(patch_build);          // dwProductVersionLS
-        info.put_u32(VS_FFI_FILEFLAGSMASK); // dwFileFlagsMask
-        info.put_u32(flags);                // dwFileFlags
-        info.put_u32(VOS_NT_WINDOWS32);     // dwFileOS
-        info.put_u32(VFT_APP);              // dwFileType
-        info.put_u32(VFT2_UNKNOWN);         // dwFileSubtype
-        info.put_u32(0);                    // dwFileDateMS
-        info.put_u32(0);                    // dwFileDateLS
-        info
-    }
+    const FIXED_FILE_INFO: [u8; 52] = {
+        let (Ok(major), Ok(minor), Ok(patch)) = (
+            u8::from_str_radix(env!("CARGO_PKG_VERSION_MAJOR"), 10),
+            u8::from_str_radix(env!("CARGO_PKG_VERSION_MINOR"), 10),
+            u8::from_str_radix(env!("CARGO_PKG_VERSION_PATCH"), 10),
+        ) else {
+            panic!("version numbers up to 255");
+        };
+        // VS_FF_PRERELEASE (0x02) for a pre-release version
+        let flags = if env!("CARGO_PKG_VERSION_PRE").is_empty() { 0x00 } else { 0x02 };
+        [
+            0xbd, 0x04, 0xef, 0xfe,    // dwSignature: VS_FFI_SIGNATURE (0xfeef04bd)
+            0x00, 0x00, 0x01, 0x00,    // dwStrucVersion: VS_FFI_STRUCVERSION (0x00010000)
+            minor, 0x00, major, 0x00,  // dwFileVersionMS: major.minor
+            0x00, 0x00, patch, 0x00,   // dwFileVersionLS: patch.0
+            minor, 0x00, major, 0x00,  // dwProductVersionMS: major.minor
+            0x00, 0x00, patch, 0x00,   // dwProductVersionLS: patch.0
+            0x3f, 0x00, 0x00, 0x00,    // dwFileFlagsMask: VS_FFI_FILEFLAGSMASK (0x3f)
+            flags, 0x00, 0x00, 0x00,   // dwFileFlags: 0 or VS_FF_PRERELEASE
+            0x04, 0x00, 0x04, 0x00,    // dwFileOS: VOS_NT_WINDOWS32 (0x00040004)
+            0x01, 0x00, 0x00, 0x00,    // dwFileType: VFT_APP (1)
+            0x00, 0x00, 0x00, 0x00,    // dwFileSubtype: VFT2_UNKNOWN (0)
+            0x00, 0x00, 0x00, 0x00,    // dwFileDateMS
+            0x00, 0x00, 0x00, 0x00,    // dwFileDateLS
+        ]
+    };
 
     /// `wType`: the kind of the `Value`.
     enum WType {

@@ -8,10 +8,10 @@
 // check-resources.sh defines from the Cargo package version:
 //   VERSION_NUM  major,minor,patch,0  e.g. 0,1,0,0
 //   VERSION_STR  the full version     e.g. "0.1.0"
-//   FILE_FLAGS   VS_FF_DEBUG (0x1) for a debug build, | VS_FF_PRERELEASE (0x2) for a pre-release version
+//   FILE_FLAGS   0, or VS_FF_PRERELEASE (0x2) for a pre-release version
 //
 // Example with rc.exe, from the repository root in a Developer Command Prompt (cmd.exe):
-//   rc.exe /nologo /I . /d VERSION_NUM=0,1,0,0 /d "VERSION_STR=\"0.1.0\"" /d FILE_FLAGS=1 /fo target\rc.res tests\wsl-ssh-agent-relay.rc
+//   rc.exe /nologo /I . /d VERSION_NUM=0,1,0,0 /d "VERSION_STR=\"0.1.0\"" /d FILE_FLAGS=0 /fo target\rc.res tests\wsl-ssh-agent-relay.rc
 
 // Windows SDK constants (verrsrc.h), defined here so no SDK or mingw-w64 headers are needed
 #define VS_VERSION_INFO      1
