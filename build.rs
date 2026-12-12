@@ -29,12 +29,8 @@ const VERSION_STRINGS: &[(&str, &str)] = &[
     ("ProductVersion", env!("CARGO_PKG_VERSION")),
 ];
 
-// Windows SDK names (winnt.h)
-const LANG_ENGLISH: u16 = 0x09;
-const SUBLANG_ENGLISH_US: u16 = 0x01;
-
-/// The language of all resources: en-US, 0x0409 (`MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US)` in the SDK).
-const LANG_EN_US: u16 = (SUBLANG_ENGLISH_US << 10) | LANG_ENGLISH;
+/// The language of all resources: en-US, 0x0409 (`MAKELANGID(LANG_ENGLISH 0x09, SUBLANG_ENGLISH_US 0x01)` in the SDK).
+const LANG_EN_US: u16 = (0x01 << 10) | 0x09;
 
 fn main() {
     // A new package version also reruns this: the `env!("CARGO_PKG_VERSION…")` values are compiled in,
@@ -69,12 +65,8 @@ mod resource {
     /// The `.res` file: with the `version_info` and the `manifest` resource.
     pub fn file(version_info: &[u8], manifest: &[u8]) -> Vec<u8> {
         let mut buf = EMPTY_ENTRY.to_vec();
-        write(&mut buf, &header(RT_VERSION, VS_VERSION_INFO), version_info);
-        write(
-            &mut buf,
-            &header(RT_MANIFEST, CREATEPROCESS_MANIFEST_RESOURCE_ID),
-            manifest,
-        );
+        write(&mut buf, &VERSION_HEADER, version_info);
+        write(&mut buf, &MANIFEST_HEADER, manifest);
         buf
     }
 
@@ -82,13 +74,11 @@ mod resource {
     /// (little-endian: the low byte first).
     type Header = [u8; 28];
 
-    // Windows SDK names (winuser.h)
-    const RT_VERSION: u16 = 16;
-    const RT_MANIFEST: u16 = 24;
-    const CREATEPROCESS_MANIFEST_RESOURCE_ID: u16 = 1;
+    /// The header of the version info: `RT_VERSION` (16, winuser.h), `VS_VERSION_INFO` (1, verrsrc.h).
+    const VERSION_HEADER: Header = header(16, 1);
 
-    // Windows SDK name (verrsrc.h)
-    const VS_VERSION_INFO: u16 = 1;
+    /// The header of the manifest: `RT_MANIFEST` (24), `CREATEPROCESS_MANIFEST_RESOURCE_ID` (1) (winuser.h).
+    const MANIFEST_HEADER: Header = header(24, 1);
 
     /// The empty entry at the start, which marks a 32-bit `.res` file.
     #[rustfmt::skip]
@@ -108,14 +98,12 @@ mod resource {
     /// with the ordinals `type_id` and `name_id`, in en-US.
     /// `0xffff` marks that a number (ordinal) follows as type or name, instead of a string.
     #[rustfmt::skip]
-    const fn header(type_id: u16, name_id: u16) -> Header {
-        let [type_lo, type_hi] = type_id.to_le_bytes();
-        let [name_lo, name_hi] = name_id.to_le_bytes();
+    const fn header(type_id: u8, name_id: u8) -> Header {
         let [lang_lo, lang_hi] = LANG_EN_US.to_le_bytes();
         [
             0x20, 0x00, 0x00, 0x00,         // HeaderSize: 32
-            0xff, 0xff, type_lo, type_hi,   // Type: the ordinal type_id
-            0xff, 0xff, name_lo, name_hi,   // Name: the ordinal name_id
+            0xff, 0xff, type_id, 0x00,      // Type: the ordinal type_id
+            0xff, 0xff, name_id, 0x00,      // Name: the ordinal name_id
             0x00, 0x00, 0x00, 0x00,         // DataVersion
             0x30, 0x00,                     // MemoryFlags: MOVEABLE | PURE (0x0030), as rc.exe writes
             lang_lo, lang_hi,               // LanguageId: en-US (0x0409)
@@ -155,9 +143,7 @@ mod version_info {
         // VS_VERSIONINFO with the VS_FIXEDFILEINFO
         write_block_binary(&mut buf, "VS_VERSION_INFO", &FIXED_FILE_INFO, |buf| {
             write_block_no_value(buf, "StringFileInfo", |buf| {
-                // the StringTable key: the lang-codepage `LANG_EN_US`, `CP_UTF16LE` as hex, "040904B0"
-                let lang_codepage = format!("{LANG_EN_US:04X}{CP_UTF16LE:04X}");
-                write_block_no_value(buf, &lang_codepage, |buf| {
+                write_block_no_value(buf, LANG_CODEPAGE, |buf| {
                     for &(key, value) in VERSION_STRINGS {
                         write_block_text(buf, key, value);
                     }
@@ -200,7 +186,7 @@ mod version_info {
         ]
     };
 
-    /// The `Translation` value: the same lang-codepage as the StringTable key, as bytes.
+    /// The `Translation` value: the same lang-codepage as the `StringTable` key, as bytes.
     #[rustfmt::skip] // aligned comments: rustfmt has no option for them
     const TRANSLATION: [u8; 4] = {
         let [lang_lo, lang_hi] = LANG_EN_US.to_le_bytes();
@@ -209,6 +195,12 @@ mod version_info {
             lang_lo, lang_hi,   // language: en-US (0x0409)
             cp_lo, cp_hi,       // code page: UTF-16LE (1200, 0x04B0)
         ]
+    };
+
+    /// The `StringTable` key: the lang-codepage of `TRANSLATION` as hex.
+    const LANG_CODEPAGE: &str = match TRANSLATION {
+        [0x09, 0x04, 0xb0, 0x04] => "040904B0", // en-US (0x0409), UTF-16LE (1200, 0x04B0)
+        _ => panic!("add the StringTable key for this TRANSLATION"),
     };
 
     /// `wType`: the kind of the `Value`.
@@ -257,7 +249,7 @@ mod version_info {
         buf.put_u16(0);               // wLength, set below
         buf.put_u16(value_length);    // wValueLength
         buf.put_u16(kind as u16);     // wType
-        buf.put_utf16z(key);    // szKey
+        buf.put_utf16z(key);          // szKey
         buf.align4();                 // Padding1
         buf.extend_from_slice(value); // Value
         children(buf);                // Children (each starts with its own padding)
