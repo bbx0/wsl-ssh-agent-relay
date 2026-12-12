@@ -81,7 +81,7 @@ mod resource {
     const MANIFEST_HEADER: Header = header(24, 1);
 
     /// The empty entry at the start, which marks a 32-bit `.res` file.
-    #[rustfmt::skip]
+    #[rustfmt::skip] // aligned comments: rustfmt has no option for them
     const EMPTY_ENTRY: [u8; 32] = [
         0x00, 0x00, 0x00, 0x00,     // DataSize: 0
         0x20, 0x00, 0x00, 0x00,     // HeaderSize: 32
@@ -97,18 +97,18 @@ mod resource {
     /// A [`RESOURCEHEADER`](https://learn.microsoft.com/en-us/windows/win32/menurc/resourceheader)
     /// with the ordinals `type_id` and `name_id`, in en-US.
     /// `0xffff` marks that a number (ordinal) follows as type or name, instead of a string.
-    #[rustfmt::skip]
+    #[rustfmt::skip] // aligned comments: rustfmt has no option for them
     const fn header(type_id: u8, name_id: u8) -> Header {
         let [lang_lo, lang_hi] = LANG_EN_US.to_le_bytes();
         [
-            0x20, 0x00, 0x00, 0x00,         // HeaderSize: 32
-            0xff, 0xff, type_id, 0x00,      // Type: the ordinal type_id
-            0xff, 0xff, name_id, 0x00,      // Name: the ordinal name_id
-            0x00, 0x00, 0x00, 0x00,         // DataVersion
-            0x30, 0x00,                     // MemoryFlags: MOVEABLE | PURE (0x0030), as rc.exe writes
-            lang_lo, lang_hi,               // LanguageId: en-US (0x0409)
-            0x00, 0x00, 0x00, 0x00,         // Version
-            0x00, 0x00, 0x00, 0x00,         // Characteristics
+            0x20, 0x00, 0x00, 0x00,     // HeaderSize: 32
+            0xff, 0xff, type_id, 0x00,  // Type: the ordinal type_id
+            0xff, 0xff, name_id, 0x00,  // Name: the ordinal name_id
+            0x00, 0x00, 0x00, 0x00,     // DataVersion
+            0x30, 0x00,                 // MemoryFlags: MOVEABLE | PURE (0x0030), as rc.exe writes
+            lang_lo, lang_hi,           // LanguageId: en-US (0x0409)
+            0x00, 0x00, 0x00, 0x00,     // Version
+            0x00, 0x00, 0x00, 0x00,     // Characteristics
         ]
     }
 
@@ -133,9 +133,6 @@ mod resource {
 /// ```
 mod version_info {
     use super::{LANG_EN_US, VERSION_STRINGS, VecExt};
-
-    /// The code page of the strings: UTF-16LE, 1200
-    const CP_UTF16LE: u16 = 1200;
 
     /// The version info `VERSION_STRINGS` as bytes, laid out as `tests/wsl-ssh-agent-relay.rc`.
     pub fn encode() -> Vec<u8> {
@@ -170,19 +167,19 @@ mod version_info {
         // VS_FF_PRERELEASE (0x02) for a pre-release version
         let flags = if env!("CARGO_PKG_VERSION_PRE").is_empty() { 0x00 } else { 0x02 };
         [
-            0xbd, 0x04, 0xef, 0xfe,    // dwSignature: VS_FFI_SIGNATURE (0xfeef04bd)
-            0x00, 0x00, 0x01, 0x00,    // dwStrucVersion: VS_FFI_STRUCVERSION (0x00010000)
-            minor, 0x00, major, 0x00,  // dwFileVersionMS: major.minor
-            0x00, 0x00, patch, 0x00,   // dwFileVersionLS: patch.0
-            minor, 0x00, major, 0x00,  // dwProductVersionMS: major.minor
-            0x00, 0x00, patch, 0x00,   // dwProductVersionLS: patch.0
-            0x3f, 0x00, 0x00, 0x00,    // dwFileFlagsMask: VS_FFI_FILEFLAGSMASK (0x3f)
-            flags, 0x00, 0x00, 0x00,   // dwFileFlags: 0 or VS_FF_PRERELEASE
-            0x04, 0x00, 0x04, 0x00,    // dwFileOS: VOS_NT_WINDOWS32 (0x00040004)
-            0x01, 0x00, 0x00, 0x00,    // dwFileType: VFT_APP (1)
-            0x00, 0x00, 0x00, 0x00,    // dwFileSubtype: VFT2_UNKNOWN (0)
-            0x00, 0x00, 0x00, 0x00,    // dwFileDateMS
-            0x00, 0x00, 0x00, 0x00,    // dwFileDateLS
+            0xbd, 0x04, 0xef, 0xfe,     // dwSignature: VS_FFI_SIGNATURE (0xfeef04bd)
+            0x00, 0x00, 0x01, 0x00,     // dwStrucVersion: VS_FFI_STRUCVERSION (0x00010000)
+            minor, 0x00, major, 0x00,   // dwFileVersionMS: major.minor
+            0x00, 0x00, patch, 0x00,    // dwFileVersionLS: patch.0
+            minor, 0x00, major, 0x00,   // dwProductVersionMS: major.minor
+            0x00, 0x00, patch, 0x00,    // dwProductVersionLS: patch.0
+            0x3f, 0x00, 0x00, 0x00,     // dwFileFlagsMask: VS_FFI_FILEFLAGSMASK (0x3f)
+            flags, 0x00, 0x00, 0x00,    // dwFileFlags: 0 or VS_FF_PRERELEASE
+            0x04, 0x00, 0x04, 0x00,     // dwFileOS: VOS_NT_WINDOWS32 (0x00040004)
+            0x01, 0x00, 0x00, 0x00,     // dwFileType: VFT_APP (1)
+            0x00, 0x00, 0x00, 0x00,     // dwFileSubtype: VFT2_UNKNOWN (0)
+            0x00, 0x00, 0x00, 0x00,     // dwFileDateMS
+            0x00, 0x00, 0x00, 0x00,     // dwFileDateLS
         ]
     };
 
@@ -190,10 +187,9 @@ mod version_info {
     #[rustfmt::skip] // aligned comments: rustfmt has no option for them
     const TRANSLATION: [u8; 4] = {
         let [lang_lo, lang_hi] = LANG_EN_US.to_le_bytes();
-        let [cp_lo, cp_hi] = CP_UTF16LE.to_le_bytes();
         [
-            lang_lo, lang_hi,   // language: en-US (0x0409)
-            cp_lo, cp_hi,       // code page: UTF-16LE (1200, 0x04B0)
+            lang_lo, lang_hi,           // language: en-US (0x0409)
+            0xb0, 0x04,                 // code page of the strings: UTF-16LE (1200, 0x04B0)
         ]
     };
 
