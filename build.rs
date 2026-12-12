@@ -164,9 +164,7 @@ mod version_info {
                 });
             });
             write_block_no_value(buf, "VarFileInfo", |buf| {
-                // the same lang-codepage as the StringTable key, as bytes
-                let lang_codepage = [LANG_EN_US.to_le_bytes(), CP_UTF16LE.to_le_bytes()];
-                write_block_binary(buf, "Translation", lang_codepage.as_flattened(), |_| {});
+                write_block_binary(buf, "Translation", &TRANSLATION, |_| {});
             });
         });
         buf
@@ -199,6 +197,17 @@ mod version_info {
             0x00, 0x00, 0x00, 0x00,    // dwFileSubtype: VFT2_UNKNOWN (0)
             0x00, 0x00, 0x00, 0x00,    // dwFileDateMS
             0x00, 0x00, 0x00, 0x00,    // dwFileDateLS
+        ]
+    };
+
+    /// The `Translation` value: the same lang-codepage as the StringTable key, as bytes.
+    #[rustfmt::skip] // aligned comments: rustfmt has no option for them
+    const TRANSLATION: [u8; 4] = {
+        let [lang_lo, lang_hi] = LANG_EN_US.to_le_bytes();
+        let [cp_lo, cp_hi] = CP_UTF16LE.to_le_bytes();
+        [
+            lang_lo, lang_hi,   // language: en-US (0x0409)
+            cp_lo, cp_hi,       // code page: UTF-16LE (1200, 0x04B0)
         ]
     };
 
