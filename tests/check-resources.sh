@@ -11,10 +11,9 @@ TARGET=${TARGET:-x86_64-pc-windows-msvc}
 
 version=$(cargo pkgid | grep --only-matching --extended-regexp '[-+.[:alnum:]]+$')
 numbers=$(printf '%s' "${version%%[-+]*}" | tr . ,),0
-# VS_FF_DEBUG: cargo check below is a dev build (debug assertions)
-flags=1
 # VS_FF_PRERELEASE: a "-pre" suffix
-case ${version%%+*} in *-*) flags=3 ;; esac
+flags=0
+case ${version%%+*} in *-*) flags=2 ;; esac
 
 mkdir -p target
 "$LLVM_RC" /I . "/DVERSION_NUM=$numbers" "/DVERSION_STR=\"$version\"" "/DFILE_FLAGS=$flags" \
