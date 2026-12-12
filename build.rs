@@ -4,6 +4,7 @@
 //! Link the Windows resources: the application manifest and the version info.
 //! (MSVC targets only)
 //!
+//! This is mainly a Hex-Template not an actual ressource generator.
 //! If you change this, change `tests/wsl-ssh-agent-relay.rc` the same way and run `tests/check-resources.sh`:
 //! it compares the `.res` file with the one llvm-rc (like rc.exe) makes from the `.rc` file.
 
@@ -28,9 +29,6 @@ const VERSION_STRINGS: &[(&str, &str)] = &[
     ("ProductName", env!("CARGO_PKG_NAME")),
     ("ProductVersion", env!("CARGO_PKG_VERSION")),
 ];
-
-/// The language of all resources: en-US, 0x0409 (`MAKELANGID(LANG_ENGLISH 0x09, SUBLANG_ENGLISH_US 0x01)` in the SDK).
-const LANG_EN_US: u16 = (0x01 << 10) | 0x09;
 
 fn main() {
     // A new package version also reruns this: the `env!("CARGO_PKG_VERSION…")` values are compiled in,
@@ -60,7 +58,7 @@ fn main() {
 ///    `- wsl-ssh-agent-relay.exe.manifest
 /// ```
 mod resource {
-    use super::{LANG_EN_US, VecExt};
+    use super::VecExt;
 
     /// The `.res` file: with the `version_info` and the `manifest` resource.
     pub fn file(version_info: &[u8], manifest: &[u8]) -> Vec<u8> {
@@ -99,14 +97,13 @@ mod resource {
     /// `0xffff` marks that a number (ordinal) follows as type or name, instead of a string.
     #[rustfmt::skip] // aligned comments: rustfmt has no option for them
     const fn header(type_id: u8, name_id: u8) -> Header {
-        let [lang_lo, lang_hi] = LANG_EN_US.to_le_bytes();
         [
             0x20, 0x00, 0x00, 0x00,     // HeaderSize: 32
             0xff, 0xff, type_id, 0x00,  // Type: the ordinal type_id
             0xff, 0xff, name_id, 0x00,  // Name: the ordinal name_id
             0x00, 0x00, 0x00, 0x00,     // DataVersion
             0x30, 0x00,                 // MemoryFlags: MOVEABLE | PURE (0x0030), as rc.exe writes
-            lang_lo, lang_hi,           // LanguageId: en-US (0x0409)
+            0x09, 0x04,                 // LanguageId: en-US (0x0409)
             0x00, 0x00, 0x00, 0x00,     // Version
             0x00, 0x00, 0x00, 0x00,     // Characteristics
         ]
@@ -114,7 +111,8 @@ mod resource {
 
     /// Write a resource: `DataSize`, the `header` and the `data` (DWORD aligned).
     fn write(buf: &mut Vec<u8>, header: &Header, data: &[u8]) {
-        buf.put_u32(u32::try_from(data.len()).expect("a resource below 4 GiB")); // DataSize
+        let data_size = u32::try_from(data.len()).expect("a resource below 4 GiB");
+        buf.extend(data_size.to_le_bytes()); // DataSize
         buf.extend_from_slice(header);
         buf.extend_from_slice(data);
         buf.align4();
@@ -132,7 +130,7 @@ mod resource {
 /// |        `- Var "Translation": en-US, UTF-16LE
 /// ```
 mod version_info {
-    use super::{LANG_EN_US, VERSION_STRINGS, VecExt};
+    use super::{VERSION_STRINGS, VecExt};
 
     /// The version info `VERSION_STRINGS` as bytes, laid out as `tests/wsl-ssh-agent-relay.rc`.
     pub fn encode() -> Vec<u8> {
@@ -183,21 +181,11 @@ mod version_info {
         ]
     };
 
-    /// The `Translation` value: the same lang-codepage as the `StringTable` key, as bytes.
-    #[rustfmt::skip] // aligned comments: rustfmt has no option for them
-    const TRANSLATION: [u8; 4] = {
-        let [lang_lo, lang_hi] = LANG_EN_US.to_le_bytes();
-        [
-            lang_lo, lang_hi,           // language: en-US (0x0409)
-            0xb0, 0x04,                 // code page of the strings: UTF-16LE (1200, 0x04B0)
-        ]
-    };
+    /// The `StringTable` key: the lang-codepage en-US (0x0409), UTF-16LE (1200, 0x04B0) as hex.
+    const LANG_CODEPAGE: &str = "040904B0";
 
-    /// The `StringTable` key: the lang-codepage of `TRANSLATION` as hex.
-    const LANG_CODEPAGE: &str = match TRANSLATION {
-        [0x09, 0x04, 0xb0, 0x04] => "040904B0", // en-US (0x0409), UTF-16LE (1200, 0x04B0)
-        _ => panic!("add the StringTable key for this TRANSLATION"),
-    };
+    /// The `Translation` value: the same lang-codepage as `LANG_CODEPAGE`, as bytes.
+    const TRANSLATION: [u8; 4] = [0x09, 0x04, 0xb0, 0x04];
 
     /// `wType`: the kind of the `Value`.
     enum WType {
@@ -207,7 +195,7 @@ mod version_info {
 
     /// A block without a value, only `children`. `wType` is `Text`, as rc.exe writes.
     fn write_block_no_value(buf: &mut Vec<u8>, key: &str, children: impl FnOnce(&mut Vec<u8>)) {
-        write_block(buf, key, 0, WType::Text, &[], children);
+        write_block(buf, key, 0, WType::Text, children);
     }
 
     /// A block with a binary `value`: `wValueLength` in bytes.
@@ -217,26 +205,27 @@ mod version_info {
         value: &[u8],
         children: impl FnOnce(&mut Vec<u8>),
     ) {
-        write_block(buf, key, value.len(), WType::Binary, value, children);
+        write_block(buf, key, value.len(), WType::Binary, |buf| {
+            buf.extend_from_slice(value);
+            children(buf);
+        });
     }
 
     /// A block with a `text` value: `wValueLength` in UTF-16 code units with the NUL.
     fn write_block_text(buf: &mut Vec<u8>, key: &str, text: &str) {
-        let mut value = Vec::new();
-        value.put_utf16z(text);
-        write_block(buf, key, value.len() / 2, WType::Text, &value, |_| {});
+        let len = text.encode_utf16().count() + 1; // text + NUL terminator
+        write_block(buf, key, len, WType::Text, |buf| buf.put_utf16z(text));
     }
 
-    /// A version info block: `wLength`, `wValueLength`, `wType`, `szKey`, padding, `Value`, padding,
-    /// `Children` (written by `children`).
+    /// A version info block: `wLength`, `wValueLength`, `wType`, `szKey`, padding, then `Value` and
+    /// `Children` (written by `body`).
     #[rustfmt::skip] // aligned comments: rustfmt has no option for them
     fn write_block(
         buf: &mut Vec<u8>,
         key: &str,
         value_length: usize,
         kind: WType,
-        value: &[u8],
-        children: impl FnOnce(&mut Vec<u8>),
+        body: impl FnOnce(&mut Vec<u8>),
     ) {
         let value_length = u16::try_from(value_length).expect("a value below 64 KiB");
 
@@ -247,8 +236,7 @@ mod version_info {
         buf.put_u16(kind as u16);     // wType
         buf.put_utf16z(key);          // szKey
         buf.align4();                 // Padding1
-        buf.extend_from_slice(value); // Value
-        children(buf);                // Children (each starts with its own padding)
+        body(buf);                    // Value, Children (each starts with its own padding)
 
         // Overwrite the wLength with the real length. It counts the padding before each child, but not the padding after the last one.
         let length = u16::try_from(buf.len() - start).expect("a version info below 64 KiB");
@@ -259,7 +247,6 @@ mod version_info {
 /// Writes little-endian, like the Windows structures.
 trait VecExt {
     fn put_u16(&mut self, value: u16);
-    fn put_u32(&mut self, value: u32);
     /// `text` as NUL-terminated UTF-16.
     fn put_utf16z(&mut self, text: &str);
     /// Pads to a DWORD boundary.
@@ -268,10 +255,6 @@ trait VecExt {
 
 impl VecExt for Vec<u8> {
     fn put_u16(&mut self, value: u16) {
-        self.extend(value.to_le_bytes());
-    }
-
-    fn put_u32(&mut self, value: u32) {
         self.extend(value.to_le_bytes());
     }
 
