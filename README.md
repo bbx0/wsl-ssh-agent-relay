@@ -47,10 +47,10 @@ Prerequisite: [WSL2 with `systemd`](https://learn.microsoft.com/en-us/windows/ws
 Run the following from Linux inside WSL:
 
 ```bash
-# Download and extract the release archive
-curl -sSLO ...
-tar xvfz ...
-cd ...
+# Download and extract the release archive (use aarch64 instead of x86_64 on ARM64)
+curl -fsSLO https://github.com/bbx0/wsl-ssh-agent-relay/releases/download/v0.1.0/wsl-ssh-agent-relay-0.1.0-x86_64.tar.gz
+tar -xzf wsl-ssh-agent-relay-0.1.0-x86_64.tar.gz
+cd wsl-ssh-agent-relay-0.1.0
 
 # Install the binary and systemd units
 make install
